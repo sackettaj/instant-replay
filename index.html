@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instant Replay — Slow-Motion Analyzer</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Status Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="brandDot"></span>
+        <span class="brand-title">INSTANT REPLAY</span>
+      </div>
+
+      <div class="status-group">
+        <div class="state-pill state-initializing" id="statePill">INITIALIZING</div>
+        <div class="mic-pill" id="micPill" title="Microphone voice recognition status">
+          <span class="mic-dot"></span>
+          <span id="micLabel">MIC OFF</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="settingsBtn" title="Settings (camera, mic, export options)" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main class="stage">
+      <!-- Live Webcam Feed (shown in Ready & Recording modes) -->
+      <video id="liveVideo" class="stage-media" autoplay playsinline muted></video>
+
+      <!-- Slow-Mo Playback Canvas (shown in Editing & Saving modes) -->
+      <canvas id="playbackCanvas" class="stage-media hidden"></canvas>
+
+      <!-- Browser / Permission / Error Overlay -->
+      <div class="overlay hidden" id="errorOverlay">
+        <div class="overlay-card">
+          <h2 id="errorTitle">Camera &amp; Microphone Required</h2>
+          <p id="errorMessage">Please allow access to your webcam and microphone to start recording.</p>
+          <button class="btn btn-primary" id="retryBtn">Retry Connection</button>
+        </div>
+      </div>
+
+      <!-- Saving Progress Overlay -->
+      <div class="overlay hidden" id="savingOverlay">
+        <div class="overlay-card">
+          <h2>Saving Clip…</h2>
+          <p id="savingProgressText">Preparing frames…</p>
+          <div class="progress-track">
+            <div class="progress-fill" id="savingProgressBar"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Giant Frame Counter Badges (top-left & top-right, visible in Recording & Editing) -->
+      <div class="frame-badge hidden" id="frameBadge">
+        <div class="frame-badge-main" id="frameBadgeMain">FRAME 1</div>
+        <div class="frame-badge-sub" id="frameBadgeSub">1–60 · 1× SPEED</div>
+      </div>
+
+      <div class="frame-badge frame-badge-right hidden" id="frameBadgeRight">
+        <div class="frame-badge-main" id="frameBadgeMainRight">FRAME 1</div>
+        <div class="frame-badge-sub" id="frameBadgeSubRight">1–60 · 1× SPEED</div>
+      </div>
+
+      <!-- Voice Hint / Ready Prompt -->
+      <div class="voice-hint" id="voiceHint">
+        Say <strong>"start"</strong> to begin recording
+      </div>
+
+      <!-- Toast Notifications -->
+      <div class="toast hidden" id="toast"></div>
+
+      <!-- Settings Drawer -->
+      <aside class="settings-drawer hidden" id="settingsDrawer">
+        <div class="settings-header">
+          <h3>Settings</h3>
+          <button class="icon-btn" id="closeSettingsBtn" aria-label="Close settings">✕</button>
+        </div>
+        <div class="settings-body">
+          <label class="field">
+            <span>Camera</span>
+            <select id="cameraSelect"></select>
+          </label>
+          <label class="field">
+            <span>Microphone</span>
+            <select id="micSelect"></select>
+          </label>
+          <label class="field checkbox-field">
+            <input type="checkbox" id="mirrorToggle" checked />
+            <span>Mirror live preview</span>
+          </label>
+          <label class="field checkbox-field">
+            <input type="checkbox" id="audioCuesToggle" checked />
+            <span>Audio beep confirmations</span>
+          </label>
+          <label class="field checkbox-field">
+            <input type="checkbox" id="impactFlashToggle" checked />
+            <span>Flash white on impact frame</span>
+          </label>
+          <label class="field">
+            <span>Impact Sensitivity</span>
+            <input type="range" id="impactSensitivityRange" min="0" max="1" step="0.05" value="0.6" />
+          </label>
+          <label class="field">
+            <span>Export Speed</span>
+            <select id="exportSpeedSelect">
+              <option value="slow" selected>1/6× Slow Motion</option>
+              <option value="realtime">1× Real Time</option>
+            </select>
+          </label>
+          <label class="field checkbox-field">
+            <input type="checkbox" id="burnFrameNumbersToggle" />
+            <span>Burn frame numbers into saved video</span>
+          </label>
+          <label class="field">
+            <span>Max Recording Duration</span>
+            <select id="maxDurationSelect">
+              <option value="15">15 seconds</option>
+              <option value="30" selected>30 seconds</option>
+              <option value="60">60 seconds</option>
+            </select>
+          </label>
+          <div class="settings-note">
+            <strong>Keyboard shortcuts:</strong><br />
+            <code>Space</code> Start / Stop<br />
+            <code>C</code> Cut range<br />
+            <code>Z</code> Undo cut<br />
+            <code>S</code> Save clip<br />
+            <code>R</code> Restart<br />
+            <code>V</code> Set speed
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Bottom Controls & Transcript Bar -->
+    <footer class="bottombar">
+      <!-- Timeline Strip (Editing Mode) -->
+      <div class="timeline-wrap hidden" id="timelineWrap">
+        <div class="timeline" id="timeline"></div>
+        <div class="timeline-labels">
+          <span id="timelineStartLabel">1</span>
+          <span id="timelineSummaryLabel">0 frames kept</span>
+          <span id="timelineEndLabel">1</span>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <!-- Last Heard Voice Transcript -->
+        <div class="transcript-pill" id="transcriptPill">
+          <span class="transcript-label">HEARD:</span>
+          <span class="transcript-text" id="transcriptText">Waiting for voice…</span>
+        </div>
+
+        <!-- Manual Fallback Controls -->
+        <div class="btn-group">
+          <button class="btn btn-record" id="startBtn">Start</button>
+          <button class="btn btn-stop hidden" id="stopBtn">Stop</button>
+
+          <form class="cut-form hidden" id="cutForm">
+            <input
+              type="text"
+              id="cutInput"
+              class="cut-input"
+              placeholder="e.g. 1-20"
+              aria-label="Frame range to cut"
+            />
+            <button class="btn btn-secondary" type="submit">Cut</button>
+          </form>
+
+          <form class="cut-form hidden" id="speedForm">
+            <input
+              type="text"
+              id="speedInput"
+              class="cut-input speed-input"
+              placeholder="1"
+              aria-label="Playback speed fraction"
+            />
+            <button class="btn btn-secondary" type="submit">Speed</button>
+          </form>
+
+          <button class="btn btn-secondary hidden" id="undoBtn" disabled>Undo</button>
+          <button class="btn btn-primary hidden" id="saveBtn">Save</button>
+          <button class="btn btn-danger hidden" id="restartBtn">Restart</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Browser Warning Banner (if SpeechRecognition unsupported) -->
+  <div class="speech-warning hidden" id="speechWarning">
+    Voice commands require Chrome or Edge (Web Speech API). You can still use the buttons and keyboard shortcuts below.
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
