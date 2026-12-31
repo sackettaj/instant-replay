@@ -73,6 +73,8 @@ let timelineSegments = [];
 let lastHighlightedSegment = null;
 let currentSpeed = { multiplier: 1, label: "1" };
 
+const isFirefox = /firefox|fxios/i.test(navigator.userAgent);
+
 const voice = new VoiceController({
   onCommand: (cmd) => handleCommand(cmd),
   onTranscript: (text, isFinal) => {
@@ -88,7 +90,9 @@ const voice = new VoiceController({
     } else if (status === "unsupported") {
       el.micPill.classList.add("error");
       el.micLabel.textContent = "NO VOICE API";
-      el.speechWarning.classList.remove("hidden");
+      if (!isFirefox) {
+        el.speechWarning.classList.remove("hidden");
+      }
     } else if (status === "error") {
       el.micPill.classList.add("error");
       el.micLabel.textContent = "MIC BLOCKED";
@@ -565,4 +569,9 @@ window.addEventListener("keydown", (e) => {
 });
 
 // Boot
+if (isFirefox) {
+  el.speechWarning.textContent = "Firefox detected: please open this page on Chrome";
+  el.speechWarning.classList.add("firefox-warning");
+  el.speechWarning.classList.remove("hidden");
+}
 initDevices();
